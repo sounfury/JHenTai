@@ -12,14 +12,8 @@ let package = Package(
     .library(name: "flutter-onnxruntime", targets: ["flutter_onnxruntime"])
   ],
   dependencies: [
-    // Pinned exactly so the vendored internal headers in
-    // Sources/flutter_onnxruntime_objc/vendor/ always match the resolved package.
-    // masicai fork pinning ORT 1.23.0: Microsoft's SPM repo has no 1.23.x tag, and
-    // ORT 1.24.x has a KleidiAI conv memory regression on SME-capable ARM64 devices
-    // (microsoft/onnxruntime#29538). Point back to
-    // https://github.com/microsoft/onnxruntime-swift-package-manager once a release
-    // ships with microsoft/onnxruntime#28571 (expected ORT 1.28) and has an SPM tag.
-    .package(url: "https://github.com/masicai/onnxruntime-swift-package-manager", exact: "1.23.1")
+    // Keep ORT and the vendored API headers on the same version.
+    .package(path: "onnxruntime-swift-package-manager")
   ],
   targets: [
     // Swift target. `import Flutter` resolves implicitly through the
