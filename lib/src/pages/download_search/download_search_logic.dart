@@ -25,6 +25,7 @@ import '../../setting/preference_setting.dart';
 import '../../setting/read_setting.dart';
 import '../../utils/date_util.dart';
 import '../../utils/process_util.dart';
+import '../../utils/read_page_info_util.dart';
 import '../../utils/route_util.dart';
 import '../../utils/table.dart' as t;
 import '../../widget/eh_alert_dialog.dart';
@@ -275,6 +276,7 @@ class DownloadSearchLogic extends GetxController with UpdateGlobalGalleryStatusL
           useSuperResolution: superResolutionService.get(gallery.gid, SuperResolutionType.gallery) != null,
           galleryTags: gallery.tags.map((t) => '${t.namespace}:${t.key}').join(','),
           readDirection: readDirection,
+          adjacentGalleryFinder: (bool next) => findAdjacentDownloadedGallery(gallery.gid, next),
         ),
       );
     }
@@ -311,6 +313,7 @@ class DownloadSearchLogic extends GetxController with UpdateGlobalGalleryStatusL
           useSuperResolution: superResolutionService.get(archive.gid, SuperResolutionType.archive) != null,
           galleryTags: archive.tags.map((t) => '${t.namespace}:${t.key}').join(','),
           readDirection: readDirection,
+          adjacentGalleryFinder: (bool next) => findAdjacentArchive(archive.gid, next),
         ),
       );
     }

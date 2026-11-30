@@ -28,8 +28,9 @@ jobs:
             os: windows-2022
             artifact_path: build/windows/*.zip
             artifact_name: release-Windows
+          # Build with iOS 27 SDK, otherwise app will be letterboxed on iPhone Duo
           - target: iOS
-            os: macos-latest
+            os: xcode-27
             cache_pod_key: ios-pods
             cache_pod_path: ios/Pods
             cache_pod_restore_keys_hash_file: ios/Podfile.lock
@@ -44,7 +45,12 @@ jobs:
     steps:
       # Checkout branch
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
+      # Keep the xcode-27 image default toolchain (Xcode 27). Do not select
+      # latest-stable, which can resolve to a different major on this image.
+      - name: Output Xcode Version
+        if: matrix.target == 'iOS'
+        run: xcodebuild -version
       # Add Android keystore
       - name: Setup Android keystore
         if: matrix.target == 'Android'
@@ -85,15 +91,15 @@ jobs:
       # Cache Pod
       - name: Cache Pod
         if: matrix.cache_pod_key != null
-        uses: actions/cache@v3
+        uses: actions/cache@v5
         with:
-          key: ${{ matrix.cache_pod_key }}
+          key: ${{ matrix.cache_pod_key }}-${{ hashFiles(matrix.cache_pod_restore_keys_hash_file) }}
           path: ${{ matrix.cache_pod_path }}
-          restore-keys: ${{ matrix.cache_key }}-${{ hashFiles(matrix.cache_pod_restore_keys_hash_file)}}
+          restore-keys: ${{ matrix.cache_pod_key }}-
       # Setup JDK
       - name: Setup JDK 17 (Android)
         if: matrix.target == 'Android'
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
           java-version: '17'
@@ -165,7 +171,7 @@ jobs:
       actions: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Make tmp dir
         run: mkdir /tmp/artifacts
       - name: Download all Artifacts
@@ -185,20 +191,21 @@ jobs:
           artifactErrorsFailBuild: true
           replacesArtifacts: true
 
-      # Get IPA file size
+      # Resolve the name and size of the published IPA.
       - name: Get IPA file size
         id: get_ipa_size
         run: |
-          IPA_SIZE=$(stat -c %s /tmp/artifacts/release-iOS/*.ipa)
-          echo "ipa_size=$IPA_SIZE" >> $GITHUB_OUTPUT
-
-      # Get changelog content
-      - name: Get changelog content
-        id: get_changelog
-        run: |
-          # Read changelog and preserve newlines for JSON
-          CHANGELOG=$(cat changelog/${{ github.ref_name }}.md | jq -Rs .)
-          echo "changelog=$CHANGELOG" >> $GITHUB_OUTPUT
+          mapfile -t IPAS < <(find /tmp/artifacts/release-iOS -name '*.ipa' -type f)
+          if [ "${#IPAS[@]}" -ne 1 ]; then
+            echo "Expected exactly one IPA under /tmp/artifacts/release-iOS, found ${#IPAS[@]}"
+            printf '%s\n' "${IPAS[@]}"
+            exit 1
+          fi
+          IPA_PATH="${IPAS[0]}"
+          IPA_NAME=$(basename "$IPA_PATH")
+          IPA_SIZE=$(stat -c %s "$IPA_PATH")
+          echo "ipa_name=$IPA_NAME" >> "$GITHUB_OUTPUT"
+          echo "ipa_size=$IPA_SIZE" >> "$GITHUB_OUTPUT"
 
       # Extract build version from tag
       - name: Get build version
@@ -209,38 +216,52 @@ jobs:
 
       # Update AltSource.json
       - name: Update AltSource.json
+        env:
+          CHANGELOG_FILE: changelog/${{ github.ref_name }}.md
+          IPA_NAME: ${{ steps.get_ipa_size.outputs.ipa_name }}
+          IPA_SIZE: ${{ steps.get_ipa_size.outputs.ipa_size }}
+          BUILD_VERSION: ${{ steps.get_build_version.outputs.build_version }}
+          FULL_VERSION: ${{ needs.Build.outputs.version }}
+          DOWNLOAD_TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
         run: |
-          FULL_VERSION="${{ needs.Build.outputs.version }}"
-          # Remove build number part (content after +)
+          set -euo pipefail
+          test -n "$IPA_NAME"
+          git show "HEAD:$CHANGELOG_FILE" > "$RUNNER_TEMP/jhentai-changelog.md"
+          git fetch origin master
+          git switch --detach FETCH_HEAD
           VERSION="${FULL_VERSION%%+*}"
           DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          
-          # Get changelog as raw string (remove quotes added by jq -Rs)
-          CHANGELOG=${{ steps.get_changelog.outputs.changelog }}
-          
-          # Create new version entry
+          # Keep the GitHub Releases download prefix; use the actual IPA basename.
+          DOWNLOAD_URL="https://github.com/${REPOSITORY}/releases/download/${DOWNLOAD_TAG}/${IPA_NAME}"
+
           jq --arg version "$VERSION" \
-             --arg build "${{ steps.get_build_version.outputs.build_version }}" \
+             --arg build "$BUILD_VERSION" \
              --arg date "$DATE" \
-             --arg desc "$CHANGELOG" \
-             --arg url "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/JHenTai_${FULL_VERSION}.ipa" \
-             --arg size "${{ steps.get_ipa_size.outputs.ipa_size }}" \
-             '.apps[0].versions[0] = {
+             --rawfile desc "$RUNNER_TEMP/jhentai-changelog.md" \
+             --arg url "$DOWNLOAD_URL" \
+             --arg size "$IPA_SIZE" \
+             'if ((.apps[0].versions[0].buildVersion // "0") | tonumber) >= ($build | tonumber) then .
+              else .apps[0].versions[0] = {
                 "version": $version,
                 "buildVersion": $build,
                 "date": $date,
                 "localizedDescription": $desc,
                 "downloadURL": $url,
                 "size": ($size | tonumber)
-              }' altsource/AltSource.json > altsource/AltSource.json.tmp
+              } end' altsource/AltSource.json > altsource/AltSource.json.tmp
           mv altsource/AltSource.json.tmp altsource/AltSource.json
 
-      # Commit and push updated AltSource.json
+      # Commit and push updated AltSource.json (tag workflows run on detached HEAD)
       - name: Commit changes
         run: |
+          set -euo pipefail
+          git config --local user.name 'github-actions[bot]'
           git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          git pull origin master
           git add altsource/AltSource.json
+          if git diff --cached --quiet; then
+            echo "AltSource.json already up to date."
+            exit 0
+          fi
           git commit -m "Update AltSource.json for version ${{ needs.Build.outputs.version }}"
           git push origin HEAD:master

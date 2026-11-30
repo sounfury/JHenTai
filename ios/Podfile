@@ -1,4 +1,5 @@
 # Uncomment this line to define a global platform for your project
+# Xcode 27 requires >= 15.0; this fork needs 16.0 (flutter_onnxruntime / ONNX Runtime).
 platform :ios, '16.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
@@ -39,7 +40,10 @@ post_install do |installer|
     flutter_additional_ios_build_settings(target)
     # Start of the permission_handler configuration
     target.build_configurations.each do |config|
-      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
+      # Xcode 27 only accepts deployment target >= 15.0; this fork's ONNX Runtime needs 16.0.
+      if config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 16.0
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
+      end
       config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= [
         '$(inherited)',
         # 'PERMISSION_EVENTS=1',
