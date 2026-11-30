@@ -61,11 +61,11 @@
       "versions": [
         {
           "version": "8.0.18",
-          "buildVersion": "345",
-          "date": "2026-11-05T13:48:21Z",
-          "localizedDescription": "- 合并上游 master 至 182ced71，包含 v8.0.17 和 v8.0.18 的修复\\n- 修复解锁归档等操作时的 403 错误和解析异常\\n- 修复系统代理关闭后仍使用旧代理地址的问题\\n- 桌面端支持通过 -g / --gallery 启动参数直接打开画廊或图片页\\n- 修复 Android 深链接处理导致画廊页面参数被覆盖的问题\\n- 保留多收藏夹聚合搜索、「隐藏已汉化」和黑白／彩色页面图片翻译\\n- iOS 应用显示名为 JHenTai，包名为 top.jtmonster.jhentai\\n\\n--------------------\\n\\n- Merge upstream master through 182ced71, including fixes from v8.0.17 and v8.0.18\\n- Fix 403 errors and parsing failures when unlocking archives and performing related operations\\n- Stop using stale system proxy addresses when the system proxy is disabled\\n- Support opening galleries or image pages with the desktop -g / --gallery launch option\\n- Fix Android deep links overwriting gallery page arguments\\n- Keep multi-category favorite search, Hide translated, and monochrome/color image translation\\n- Use JHenTai as the iOS app name and top.jtmonster.jhentai as the bundle identifier\\n",
-          "downloadURL": "https://github.com/sounfury/JHenTai/releases/download/v8.0.18+345/JHenTai_8.0.18+345.ipa",
-          "size": 23988097
+          "buildVersion": "347",
+          "date": "2026-11-30T10:30:42Z",
+          "localizedDescription": "- 同步上游 master 至 f6996bb9。\n- 支持按设备方向分别配置布局。切换布局时保留已打开的页面。\n- 已下载画廊、归档和本地画廊支持从阅读器切换到相邻画廊，可在阅读设置中开启。\n- 改进 iOS 刘海、侧边状态栏和沉浸阅读布局。\n\n- 修复 iOS 构建对不可用的 ONNX Runtime 扩展下载地址的依赖。\n\n--------------------\n\n- Sync upstream master through f6996bb9.\n- Support different layouts per device orientation and preserve open pages when changing layouts.\n- Add an optional reader setting to switch between adjacent downloaded galleries, archives, and local galleries.\n- Improve iOS safe areas, side status bars, and immersive reading layouts.\n- Restore iOS builds by dropping an unused ONNX Runtime Extensions download.\n",
+          "downloadURL": "https://github.com/sounfury/JHenTai/releases/download/v8.0.18+347/JHenTai_8.0.18+347.ipa",
+          "size": 23968152
         }
       ]
     }
